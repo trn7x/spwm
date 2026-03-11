@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPWM Pin Output - Cascaded H-Bridge</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #0f1117;
+            font-family: monospace;
+            color: #c8cde4;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .header {
+            margin-bottom: 20px;
+        }
+        .pin-diagram {
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .h-bridge {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            padding: 20px;
+            background: #0f1117;
+            border-radius: 8px;
+        }
+        .cell {
+            text-align: center;
+            padding: 10px;
+            background: #1a1d2e;
+            border-radius: 6px;
+            border: 1px solid #2a2d3e;
+        }
+        .cell h4 {
+            margin: 0 0 10px;
+            color: #00d4ff;
+            font-size: 14px;
+        }
+        .switch-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 60px);
+            gap: 10px;
+            justify-content: center;
+        }
+        .switch {
+            width: 60px;
+            height: 60px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            transition: all 0.1s;
+        }
+        .switch.on {
+            background: #00ff8822;
+            border: 2px solid #00ff88;
+            color: #00ff88;
+        }
+        .switch.off {
+            background: #1a1d2e;
+            border: 1px solid #ff444466;
+            color: #ff4444;
+        }
+        .pin-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 12px;
+        }
+        .pin-table th {
+            text-align: left;
+            padding: 8px;
+            background: #0f1117;
+            color: #00d4ff;
+            border-bottom: 2px solid #2a2d3e;
+        }
+        .pin-table td {
+            padding: 8px;
+            border-bottom: 1px solid #2a2d3e;
+        }
+        .pin-table .active {
+            color: #00ff88;
+            font-weight: bold;
+        }
+        .pin-table .inactive {
+            color: #ff4444;
+        }
+        .legend {
+            display: flex;
+            gap: 20px;
+            margin: 15px 0;
+            padding: 10px;
+            background: #0f1117;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .color-box {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        .note {
+            background: #2a2d3e;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #ffaa00;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 style="color: #00d4ff; margin: 0">🔌 SPWM Pin Output Configuration</h1>
+            <p style="color: #666888; margin: 5px 0 0">Cascaded H-Bridge - 5-Level Inverter</p>
+        </div>
+
+        <div class="pin-diagram">
+            <h3 style="color: #00ff88; margin: 0 0 15px">H-Bridge Cells (2 cells = 5 levels)</h3>
+            
+            <div class="h-bridge">
+                <!-- Cell 1 -->
+                <div class="cell">
+                    <h4>Cell 1 (High Voltage)</h4>
+                    <div class="switch-grid" id="cell1-switches">
+                        <!-- S1H -->
+                        <div class="switch off" id="s1h">
+                            <span>S1H</span>
+                            <span style="font-size: 16px">⬆️</span>
+                        </div>
+                        <!-- S1L -->
+                        <div class="switch off" id="s1l">
+                            <span>S1L</span>
+                            <span style="font-size: 16px">⬇️</span>
+                        </div>
+                        <!-- S2H -->
+                        <div class="switch off" id="s2h">
+                            <span>S2H</span>
+                            <span style="font-size: 16px">⬆️</span>
+                        </div>
+                        <!-- S2L -->
+                        <div class="switch off" id="s2l">
+                            <span>S2L</span>
+                            <span style="font-size: 16px">⬇️</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cell 2 -->
+                <div class="cell">
+                    <h4>Cell 2 (Low Voltage)</h4>
+                    <div class="switch-grid" id="cell2-switches">
+                        <!-- S3H -->
+                        <div class="switch off" id="s3h">
+                            <span>S3H</span>
+                            <span style="font-size: 16px">⬆️</span>
+                        </div>
+                        <!-- S3L -->
+                        <div class="switch off" id="s3l">
+                            <span>S3L</span>
+                            <span style="font-size: 16px">⬇️</span>
+                        </div>
+                        <!-- S4H -->
+                        <div class="switch off" id="s4h">
+                            <span>S4H</span>
+                            <span style="font-size: 16px">⬆️</span>
+                        </div>
+                        <!-- S4L -->
+                        <div class="switch off" id="s4l">
+                            <span>S4L</span>
+                            <span style="font-size: 16px">⬇️</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="color-box" style="background: #00ff88; border: 2px solid #00ff88"></div>
+                    <span>Switch ON (High)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="color-box" style="background: #1a1d2e; border: 2px solid #ff4444"></div>
+                    <span>Switch OFF (Low)</span>
+                </div>
+                <div class="legend-item">
+                    <span style="color: #ffaa00">Current Level: <span id="current-level">0</span>V</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pin Output Table -->
+        <div style="background: #1a1d2e; border: 1px solid #2a2d3e; border-radius: 8px; padding: 20px;">
+            <h3 style="color: #00d4ff; margin: 0 0 15px">📊 GPIO Pin States (Real-time)</h3>
+            
+            <table class="pin-table">
+                <thead>
+                    <tr>
+                        <th>Pin Name</th>
+                        <th>Function</th>
+                        <th>State</th>
+                        <th>Voltage</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody id="pin-table-body">
+                    <!-- Filled by JS -->
+                </tbody>
+            </table>
+
+            <!-- Switching Sequence -->
+            <div style="margin-top: 20px">
+                <h4 style="color: #00ff88; margin: 0 0 10px">⚡ Switching States for Each Output Level</h4>
+                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;">
+                    <div style="background: #0f1117; padding: 10px; border-radius: 6px; text-align: center">
+                        <div style="color: #ff4444; font-weight: bold">-2V</div>
+                        <div style="font-size: 11px; margin-top: 5px">Cell1: -Vdc<br>Cell2: -Vdc</div>
+                    </div>
+                    <div style="background: #0f1117; padding: 10px; border-radius: 6px; text-align: center">
+                        <div style="color: #ff8800; font-weight: bold">-1V</div>
+                        <div style="font-size: 11px; margin-top: 5px">Cell1: 0<br>Cell2: -Vdc</div>
+                    </div>
+                    <div style="background: #0f1117; padding: 10px; border-radius: 6px; text-align: center">
+                        <div style="color: #ffffff; font-weight: bold">0V</div>
+                        <div style="font-size: 11px; margin-top: 5px">All switches off<br>or both high/low</div>
+                    </div>
+                    <div style="background: #0f1117; padding: 10px; border-radius: 6px; text-align: center">
+                        <div style="color: #ffaa00; font-weight: bold">+1V</div>
+                        <div style="font-size: 11px; margin-top: 5px">Cell1: +Vdc<br>Cell2: 0</div>
+                    </div>
+                    <div style="background: #0f1117; padding: 10px; border-radius: 6px; text-align: center">
+                        <div style="color: #00ff88; font-weight: bold">+2V</div>
+                        <div style="font-size: 11px; margin-top: 5px">Cell1: +Vdc<br>Cell2: +Vdc</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="note">
+            <strong>📌 Pin Configuration Note:</strong><br>
+            • Total 8 GPIO pins for 2 H-bridge cells (4 switches each)<br>
+            • Switches in same leg never turn on simultaneously (shoot-through protection)<br>
+            • Dead-time (usually 1-5μs) needed between complementary switches<br>
+            • Actual microcontroller pins: PA0-PA7 or similar GPIO assignment
+        </div>
+    </div>
+
+    <!-- SPWM Simulation -->
+    <script>
+        const SINE_SAMPLES = 200;
+        const PI = Math.PI;
+
+        function generateTables() {
+            const sineTable = new Array(SINE_SAMPLES);
+            const triTable = new Array(SINE_SAMPLES);
+            for (let i = 0; i < SINE_SAMPLES; i++) {
+                const s = Math.sin((2 * PI * i) / SINE_SAMPLES);
+                sineTable[i] = (s + 1.0) * 500.0;
+                if (i < SINE_SAMPLES / 2)
+                    triTable[i] = (i * 1000) / (SINE_SAMPLES / 2);
+                else
+                    triTable[i] = ((SINE_SAMPLES - i) * 1000) / (SINE_SAMPLES / 2);
+            }
+            return { sineTable, triTable };
+        }
+
+        function computeSPWM(sineTable, triTable) {
+            const output = [];
+            for (let i = 0; i < SINE_SAMPLES; i++) {
+                const sineVal = sineTable[i];
+                const triVal = triTable[i];
+                let level = 0;
+                if (sineVal > 510) {
+                    const posVal = (sineVal - 500) * 2;
+                    level = posVal >= triVal ? 2 : 1;
+                } else if (sineVal < 490) {
+                    const negVal = (500 - sineVal) * 2;
+                    level = negVal >= triVal ? -2 : -1;
+                } else {
+                    level = 0;
+                }
+                output.push(level);
+            }
+            return output;
+        }
+
+        // Get switch states for a given level
+        function getSwitchStates(level) {
+            // Format: [s1h, s1l, s2h, s2l, s3h, s3l, s4h, s4l]
+            switch(level) {
+                case 2:  // +2V: both cells positive
+                    return [1,0,0,1, 1,0,0,1];
+                case 1:  // +1V: cell1 positive, cell2 off
+                    return [1,0,0,1, 0,0,0,0];
+                case 0:  // 0V: all off
+                    return [0,0,0,0, 0,0,0,0];
+                case -1: // -1V: cell1 off, cell2 negative
+                    return [0,0,0,0, 0,1,1,0];
+                case -2: // -2V: both cells negative
+                    return [0,1,1,0, 0,1,1,0];
+                default:
+                    return [0,0,0,0, 0,0,0,0];
+            }
+        }
+
+        // Update display
+        function updateDisplay(frame) {
+            const { sineTable, triTable } = generateTables();
+            const spwm = computeSPWM(sineTable, triTable);
+            const currentLevel = spwm[frame];
+            const states = getSwitchStates(currentLevel);
+
+            // Update switch visualizations
+            const switchIds = ['s1h', 's1l', 's2h', 's2l', 's3h', 's3l', 's4h', 's4l'];
+            
+            switchIds.forEach((id, index) => {
+                const element = document.getElementById(id);
+                if (element) {
+                    if (states[index]) {
+                        element.className = 'switch on';
+                        element.innerHTML = `<span>${id.toUpperCase()}</span><span style="font-size: 16px">⚡</span>`;
+                    } else {
+                        element.className = 'switch off';
+                        element.innerHTML = `<span>${id.toUpperCase()}</span><span style="font-size: 16px">⬆️</span>`;
+                    }
+                }
+            });
+
+            // Update current level display
+            document.getElementById('current-level').textContent = currentLevel;
+
+            // Update pin table
+            const pinDescriptions = [
+                ['PA0', 'Cell 1 - High Side A', 'Controls top switch Cell 1 left leg'],
+                ['PA1', 'Cell 1 - Low Side A', 'Controls bottom switch Cell 1 left leg'],
+                ['PA2', 'Cell 1 - High Side B', 'Controls top switch Cell 1 right leg'],
+                ['PA3', 'Cell 1 - Low Side B', 'Controls bottom switch Cell 1 right leg'],
+                ['PA4', 'Cell 2 - High Side A', 'Controls top switch Cell 2 left leg'],
+                ['PA5', 'Cell 2 - Low Side A', 'Controls bottom switch Cell 2 left leg'],
+                ['PA6', 'Cell 2 - High Side B', 'Controls top switch Cell 2 right leg'],
+                ['PA7', 'Cell 2 - Low Side B', 'Controls bottom switch Cell 2 right leg']
+            ];
+
+            const tableBody = document.getElementById('pin-table-body');
+            tableBody.innerHTML = '';
+            
+            pinDescriptions.forEach((desc, index) => {
+                const row = document.createElement('tr');
+                const state = states[index] ? 'HIGH' : 'LOW';
+                const stateClass = states[index] ? 'active' : 'inactive';
+                const voltage = states[index] ? '3.3V/5V' : '0V';
+                
+                row.innerHTML = `
+                    <td style="color: #00d4ff">${desc[0]}</td>
+                    <td>${desc[1]}</td>
+                    <td class="${stateClass}">${state}</td>
+                    <td>${voltage}</td>
+                    <td style="color: #666888">${desc[2]}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Animation
+        let frame = 0;
+        setInterval(() => {
+            frame = (frame + 1) % SINE_SAMPLES;
+            updateDisplay(frame);
+        }, 50); // Update every 50ms
+    </script>
+</body>
+</html>

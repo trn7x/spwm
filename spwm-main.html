@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPWM Visualizer - Cascaded H-Bridge</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #0f1117;
+            font-family: monospace;
+        }
+        #root {
+            min-height: 100vh;
+        }
+    </style>
+    <!-- Add Canvas roundRect polyfill -->
+    <script>
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                if (w < 2 * r) r = w / 2;
+                if (h < 2 * r) r = h / 2;
+                this.moveTo(x + r, y);
+                this.lineTo(x + w - r, y);
+                this.quadraticCurveTo(x + w, y, x + w, y + r);
+                this.lineTo(x + w, y + h - r);
+                this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                this.lineTo(x + r, y + h);
+                this.quadraticCurveTo(x, y + h, x, y + h - r);
+                this.lineTo(x, y + r);
+                this.quadraticCurveTo(x, y, x + r, y);
+                return this;
+            };
+        }
+    </script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- Load React and ReactDOM from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.development.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.development.js"></script>
+    
+    <!-- Load Babel for JSX transformation -->
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.5/babel.min.js"></script>
+
+    <!-- Your React component with Babel -->
+    <script type="text/babel" data-type="module">
+        const { useState, useEffect, useRef } = React;
+
+        const SINE_SAMPLES = 200;
+        const PI = Math.PI;
+
+        function generateTables() {
+            const sineTable = new Array(SINE_SAMPLES);
+            const triTable = new Array(SINE_SAMPLES);
+            for (let i = 0; i < SINE_SAMPLES; i++) {
+                const s = Math.sin((2 * PI * i) / SINE_SAMPLES);
+                sineTable[i] = (s + 1.0) * 500.0;
+                if (i < SINE_SAMPLES / 2)
+                    triTable[i] = (i * 1000) / (SINE_SAMPLES / 2);
+                else
+                    triTable[i] = ((SINE_SAMPLES - i) * 1000) / (SINE_SAMPLES / 2);
+            }
+            return { sineTable, triTable };
+        }
+
+        function computeSPWM(sineTable, triTable) {
+            const output = [];
+            for (let i = 0; i < SINE_SAMPLES; i++) {
+                const sineVal = sineTable[i];
+                const triVal = triTable[i];
+                let level = 0;
+                if (sineVal > 510) {
+                    const posVal = (sineVal - 500) * 2;
+                    level = posVal >= triVal ? 2 : 1;
+                } else if (sineVal < 490) {
+                    const negVal = (500 - sineVal) * 2;
+                    level = negVal >= triVal ? -2 : -1;
+                } else {
+                    level = 0;
+                }
+                output.push(level);
+            }
+            return output;
+        }
+
+        function computeFiltered(spwm) {
+            const filtered = [];
+            const alpha = 0.08;
+            let prev = 0;
+            for (let i = 0; i < spwm.length * 3; i++) {
+                const val = spwm[i % spwm.length];
+                prev = alpha * val + (1 - alpha) * prev;
+                if (i >= spwm.length) filtered.push(prev);
+            }
+            return filtered;
+        }
+
+        const COLORS = {
+            bg: "#0f1117",
+            panel: "#1a1d2e",
+            border: "#2a2d3e",
+            sine: "#00d4ff",
+            tri: "#ff6b35",
+            spwm: "#00ff88",
+            filtered: "#ff4488",
+            zero: "#444466",
+            text: "#c8cde4",
+            textDim: "#666888",
+            grid: "#1e2135",
+            level: ["#ff4444", "#ff8800", "#44ff44", "#44ff44", "#ff8800", "#ff4444"],
+        };
+
+        function Canvas({ draw, width, height, style }) {
+            const ref = useRef();
+            useEffect(() => {
+                const ctx = ref.current.getContext("2d");
+                draw(ctx, width, height);
+            }, [draw, width, height]);
+            return <canvas ref={ref} width={width} height={height} style={style} />;
+        }
+
+        function SPWMVisualizer() {
+            const [activeTab, setActiveTab] = useState("all");
+            const [animFrame, setAnimFrame] = useState(0);
+
+            useEffect(() => {
+                const id = setInterval(() => setAnimFrame((f) => (f + 1) % SINE_SAMPLES), 30);
+                return () => clearInterval(id);
+            }, []);
+
+            const { sineTable, triTable } = generateTables();
+            const spwm = computeSPWM(sineTable, triTable);
+            const filtered = computeFiltered(spwm);
+
+            const W = 700, H = 180;
+
+            const drawGrid = (ctx, w, h) => {
+                ctx.fillStyle = COLORS.panel;
+                ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = COLORS.grid;
+                ctx.lineWidth = 0.5;
+                for (let x = 0; x <= w; x += w / 10) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+                }
+                for (let y = 0; y <= h; y += h / 4) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                }
+                ctx.strokeStyle = COLORS.zero;
+                ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+            };
+
+            const drawSineVsTri = (ctx, w, h) => {
+                drawGrid(ctx, w, h);
+                const mid = h / 2;
+                const scaleY = (h * 0.44) / 1000;
+
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = COLORS.tri;
+                ctx.beginPath();
+                for (let i = 0; i < SINE_SAMPLES; i++) {
+                    const x = (i / SINE_SAMPLES) * w;
+                    const y = mid - (triTable[i] - 500) * scaleY;
+                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = COLORS.sine;
+                ctx.beginPath();
+                for (let i = 0; i < SINE_SAMPLES; i++) {
+                    const x = (i / SINE_SAMPLES) * w;
+                    const y = mid - (sineTable[i] - 500) * scaleY;
+                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+
+                const px = (animFrame / SINE_SAMPLES) * w;
+                ctx.strokeStyle = "#ffffff44";
+                ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+
+                ctx.fillStyle = COLORS.sine;
+                ctx.font = "11px monospace";
+                ctx.fillText("Sine reference", 8, 16);
+                ctx.fillStyle = COLORS.tri;
+                ctx.fillText("Triangle carrier", 8, 30);
+            };
+
+            const drawSPWM = (ctx, w, h) => {
+                drawGrid(ctx, w, h);
+                const mid = h / 2;
+                const scaleY = (h * 0.44) / 2;
+
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = COLORS.spwm;
+                ctx.beginPath();
+                for (let i = 0; i < SINE_SAMPLES; i++) {
+                    const x = (i / SINE_SAMPLES) * w;
+                    const xn = ((i + 1) / SINE_SAMPLES) * w;
+                    const y = mid - spwm[i] * scaleY;
+                    if (i === 0) ctx.moveTo(x, y);
+                    ctx.lineTo(x, y);
+                    if (i < SINE_SAMPLES - 1) {
+                        const yn = mid - spwm[i + 1] * scaleY;
+                        if (spwm[i] !== spwm[i + 1]) ctx.lineTo(xn, y);
+                    }
+                }
+                ctx.stroke();
+
+                const px = (animFrame / SINE_SAMPLES) * w;
+                const py = mid - spwm[animFrame] * scaleY;
+                ctx.fillStyle = COLORS.spwm;
+                ctx.beginPath(); ctx.arc(px, py, 4, 0, 2 * PI); ctx.fill();
+
+                ctx.font = "11px monospace";
+                ctx.fillStyle = COLORS.spwm;
+                ctx.fillText("SPWM output (raw switching)", 8, 16);
+                ctx.fillStyle = COLORS.text;
+                ctx.fillText(`Level: ${spwm[animFrame] > 0 ? "+" : ""}${spwm[animFrame]}V`, w - 80, 16);
+            };
+
+            const drawFiltered = (ctx, w, h) => {
+                drawGrid(ctx, w, h);
+                const mid = h / 2;
+                const scaleY = (h * 0.44) / 2;
+
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = COLORS.filtered;
+                ctx.shadowColor = COLORS.filtered;
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                for (let i = 0; i < filtered.length; i++) {
+                    const x = (i / filtered.length) * w;
+                    const y = mid - filtered[i] * scaleY;
+                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                ctx.font = "11px monospace";
+                ctx.fillStyle = COLORS.filtered;
+                ctx.fillText("Filtered sine output (after LC filter)", 8, 16);
+            };
+
+            const drawLevelBar = (ctx, w, h) => {
+                ctx.fillStyle = COLORS.panel;
+                ctx.fillRect(0, 0, w, h);
+                const levels = [-2, -1, 0, 1, 2];
+                const cur = spwm[animFrame];
+                const bw = w / 7;
+                levels.forEach((lv, i) => {
+                    const x = (i + 1) * bw;
+                    const active = lv === cur;
+                    ctx.fillStyle = active
+                        ? lv > 0 ? "#00ff8866" : lv < 0 ? "#ff444466" : "#ffffff33"
+                        : "#1a1d2e";
+                    ctx.strokeStyle = active
+                        ? lv > 0 ? "#00ff88" : lv < 0 ? "#ff4444" : "#ffffff"
+                        : COLORS.border;
+                    ctx.lineWidth = active ? 2 : 1;
+                    ctx.beginPath();
+                    ctx.roundRect(x - bw * 0.4, 8, bw * 0.8, h - 16, 6);
+                    ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = active ? "#ffffff" : COLORS.textDim;
+                    ctx.font = `${active ? "bold " : ""}13px monospace`;
+                    ctx.textAlign = "center";
+                    ctx.fillText(`${lv > 0 ? "+" : ""}${lv}V`, x, h / 2 + 5);
+                    ctx.textAlign = "left";
+                });
+                ctx.fillStyle = COLORS.text;
+                ctx.font = "11px monospace";
+                ctx.fillText(`Sample: ${animFrame} / ${SINE_SAMPLES}`, 8, 16);
+                ctx.fillStyle = COLORS.textDim;
+                ctx.fillText(`Freq: 50Hz  Carrier: 10kHz`, w - 160, 16);
+            };
+
+            const tabs = [
+                { id: "all", label: "All Views" },
+                { id: "compare", label: "Sine vs Triangle" },
+                { id: "spwm", label: "SPWM Output" },
+                { id: "filtered", label: "Filtered Output" },
+            ];
+
+            return (
+                <div style={{ background: COLORS.bg, minHeight: "100vh", padding: 20, fontFamily: "monospace", color: COLORS.text }}>
+                    <div style={{ maxWidth: 740, margin: "0 auto" }}>
+
+                        <div style={{ marginBottom: 20 }}>
+                            <h2 style={{ color: "#00d4ff", margin: 0, fontSize: 18 }}>
+                                SPWM Output Visualizer
+                            </h2>
+                            <p style={{ color: COLORS.textDim, margin: "4px 0 0", fontSize: 12 }}>
+                                Cascaded H-Bridge | 50Hz output | 10kHz carrier | 5-level
+                            </p>
+                        </div>
+
+                        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+                            {tabs.map((t) => (
+                                <button key={t.id} onClick={() => setActiveTab(t.id)}
+                                    style={{
+                                        padding: "6px 14px", borderRadius: 6, border: "1px solid",
+                                        borderColor: activeTab === t.id ? COLORS.sine : COLORS.border,
+                                        background: activeTab === t.id ? "#00d4ff22" : COLORS.panel,
+                                        color: activeTab === t.id ? COLORS.sine : COLORS.textDim,
+                                        cursor: "pointer", fontSize: 12,
+                                    }}>
+                                    {t.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {(activeTab === "all" || activeTab === "compare") && (
+                            <div style={{ marginBottom: 12 }}>
+                                <div style={{ fontSize: 11, color: COLORS.textDim, marginBottom: 4 }}>
+                                    SINE REFERENCE vs TRIANGLE CARRIER
+                                </div>
+                                <Canvas draw={drawSineVsTri} width={W} height={H}
+                                    style={{ borderRadius: 8, border: `1px solid ${COLORS.border}`, display: "block" }} />
+                            </div>
+                        )}
+
+                        {(activeTab === "all" || activeTab === "spwm") && (
+                            <div style={{ marginBottom: 12 }}>
+                                <div style={{ fontSize: 11, color: COLORS.textDim, marginBottom: 4 }}>
+                                    RAW SPWM OUTPUT (before filter)
+                                </div>
+                                <Canvas draw={drawSPWM} width={W} height={H}
+                                    style={{ borderRadius: 8, border: `1px solid ${COLORS.border}`, display: "block" }} />
+                            </div>
+                        )}
+
+                        {(activeTab === "all" || activeTab === "filtered") && (
+                            <div style={{ marginBottom: 12 }}>
+                                <div style={{ fontSize: 11, color: COLORS.textDim, marginBottom: 4 }}>
+                                    FILTERED SINE OUTPUT (after L=1mH C=10uF)
+                                </div>
+                                <Canvas draw={drawFiltered} width={W} height={H}
+                                    style={{ borderRadius: 8, border: `1px solid ${COLORS.border}`, display: "block" }} />
+                            </div>
+                        )}
+
+                        <div style={{ marginBottom: 12 }}>
+                            <div style={{ fontSize: 11, color: COLORS.textDim, marginBottom: 4 }}>
+                                ACTIVE OUTPUT LEVEL (animated)
+                            </div>
+                            <Canvas draw={drawLevelBar} width={W} height={60}
+                                style={{ borderRadius: 8, border: `1px solid ${COLORS.border}`, display: "block" }} />
+                        </div>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8 }}>
+                            {[
+                                { label: "Output Freq", value: "50 Hz", color: COLORS.sine },
+                                { label: "Carrier Freq", value: "10 kHz", color: COLORS.tri },
+                                { label: "Samples/cycle", value: "200", color: COLORS.spwm },
+                                { label: "Voltage Levels", value: "5", color: COLORS.filtered },
+                            ].map((s) => (
+                                <div key={s.label} style={{
+                                    background: COLORS.panel, borderRadius: 8,
+                                    border: `1px solid ${COLORS.border}`, padding: "10px 14px",
+                                }}>
+                                    <div style={{ fontSize: 10, color: COLORS.textDim }}>{s.label}</div>
+                                    <div style={{ fontSize: 20, color: s.color, fontWeight: "bold" }}>{s.value}</div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div style={{ marginTop: 12, padding: 12, background: COLORS.panel, borderRadius: 8, border: `1px solid ${COLORS.border}`, fontSize: 11, color: COLORS.textDim }}>
+                            <span style={{ color: "#ffaa00" }}>Output filter required:</span>
+                            {"  L = 1mH  +  C = 10uF  →  cutoff ~1592Hz  →  passes 50Hz, removes 10kHz carrier"}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render the app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<SPWMVisualizer />);
+    </script>
+</body>
+</html>

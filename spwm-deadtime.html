@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dead Time Analysis - STM32 SPWM Implementation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0f1117;
+            font-family: 'Courier New', monospace;
+            color: #c8cde4;
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(145deg, #1a1d2e 0%, #0f1117 100%);
+            border: 1px solid #2a2d3e;
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header h1 {
+            color: #00d4ff;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header .subtitle {
+            color: #ffaa00;
+            font-size: 1.2em;
+            margin-bottom: 15px;
+        }
+
+        .header .code-ref {
+            background: #0f1117;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 0.9em;
+            color: #00ff88;
+            border: 1px solid #2a2d3e;
+            margin-top: 15px;
+        }
+
+        /* MCU Info Panel */
+        .mcu-panel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .mcu-card {
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .mcu-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #00d4ff;
+            margin-bottom: 5px;
+        }
+
+        .mcu-label {
+            color: #666888;
+            font-size: 0.8em;
+            text-transform: uppercase;
+        }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        /* Oscilloscope View */
+        .scope-card {
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .scope-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .scope-title {
+            color: #00d4ff;
+            font-size: 1.2em;
+        }
+
+        .timebase {
+            background: #0f1117;
+            padding: 5px 15px;
+            border-radius: 20px;
+            color: #ffaa00;
+            font-size: 0.9em;
+            border: 1px solid #2a2d3e;
+        }
+
+        .canvas-container {
+            background: #0f1117;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+            background: #0f1117;
+        }
+
+        .scope-controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .control-btn {
+            background: #0f1117;
+            border: 1px solid #2a2d3e;
+            color: #c8cde4;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: monospace;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover {
+            border-color: #00d4ff;
+            color: #00d4ff;
+        }
+
+        .control-btn.active {
+            background: #00d4ff22;
+            border-color: #00d4ff;
+            color: #00d4ff;
+        }
+
+        /* Dead Time Analysis Panel */
+        .analysis-card {
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .dead-time-display {
+            background: #0f1117;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .dead-time-value {
+            font-size: 3em;
+            font-weight: bold;
+            color: #ffaa00;
+            text-shadow: 0 0 20px #ffaa00;
+        }
+
+        .dead-time-label {
+            color: #666888;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        .cycle-count {
+            background: #0f1117;
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 10px;
+            font-family: monospace;
+            color: #00ff88;
+        }
+
+        /* Waveform Stats */
+        .waveform-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .stat-item {
+            background: #0f1117;
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .stat-name {
+            color: #666888;
+            font-size: 0.8em;
+            margin-bottom: 5px;
+        }
+
+        .stat-number {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        .stat-unit {
+            color: #666888;
+            font-size: 0.8em;
+            margin-left: 5px;
+        }
+
+        /* Effect Graphs */
+        .effect-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .effect-card {
+            background: #0f1117;
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid #2a2d3e;
+        }
+
+        .effect-title {
+            color: #00d4ff;
+            font-size: 0.9em;
+            margin-bottom: 10px;
+        }
+
+        .effect-canvas {
+            width: 100%;
+            height: 100px;
+            background: #0f1117;
+        }
+
+        /* Code Highlight */
+        .code-panel {
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 16px;
+            padding: 20px;
+            margin-top: 25px;
+        }
+
+        .code-title {
+            color: #00d4ff;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .code-block {
+            background: #0f1117;
+            padding: 20px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            line-height: 1.5;
+            color: #c8cde4;
+            border: 1px solid #2a2d3e;
+            overflow-x: auto;
+        }
+
+        .code-comment { color: #666888; }
+        .code-keyword { color: #00d4ff; }
+        .code-number { color: #ffaa00; }
+        .code-function { color: #00ff88; }
+
+        .highlight-line {
+            background: #ffaa0022;
+            display: block;
+            margin: 0 -20px;
+            padding: 0 20px;
+            border-left: 3px solid #ffaa00;
+        }
+
+        /* Timing Diagram */
+        .timing-markers {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 0.7em;
+            color: #666888;
+        }
+
+        /* Info Box */
+        .info-box {
+            background: #0f1117;
+            border-left: 4px solid #ffaa00;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .info-title {
+            color: #ffaa00;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .info-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .info-list li {
+            margin-bottom: 8px;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .info-list li::before {
+            content: '•';
+            color: #00d4ff;
+            position: absolute;
+            left: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>⏱️ Dead Time Analysis - STM32 SPWM Implementation</h1>
+            <div class="subtitle">Cascaded H-Bridge • 10kHz Carrier • 2μs Dead Time</div>
+            <div class="code-ref">
+                <span style="color: #ffaa00;">#define DEAD_TIME_CYCLES 320UL</span>  // 160MHz / 1e6 * 2μs = 320 cycles
+            </div>
+        </div>
+
+        <!-- MCU Parameters -->
+        <div class="mcu-panel">
+            <div class="mcu-card">
+                <div class="mcu-value">160 MHz</div>
+                <div class="mcu-label">CPU Clock (HCLK)</div>
+            </div>
+            <div class="mcu-card">
+                <div class="mcu-value">2.0 μs</div>
+                <div class="mcu-label">Dead Time</div>
+            </div>
+            <div class="mcu-card">
+                <div class="mcu-value">320</div>
+                <div class="mcu-label">CPU Cycles</div>
+            </div>
+            <div class="mcu-card">
+                <div class="mcu-value">10 kHz</div>
+                <div class="mcu-label">ISR Frequency</div>
+            </div>
+        </div>
+
+        <!-- Main Analysis Grid -->
+        <div class="main-grid">
+            <!-- Oscilloscope View -->
+            <div class="scope-card">
+                <div class="scope-header">
+                    <span class="scope-title">🔬 Digital Oscilloscope View</span>
+                    <span class="timebase" id="timebase-display">Timebase: 500ns/div</span>
+                </div>
+                
+                <div class="canvas-container">
+                    <canvas id="scopeCanvas" width="700" height="400"></canvas>
+                    <div class="timing-markers">
+                        <span>-2μs</span>
+                        <span>-1μs</span>
+                        <span>0</span>
+                        <span>+1μs</span>
+                        <span>+2μs</span>
+                        <span>+3μs</span>
+                        <span>+4μs</span>
+                    </div>
+                </div>
+
+                <div class="scope-controls">
+                    <button class="control-btn active" onclick="setZoom(1)">🔍 1x</button>
+                    <button class="control-btn" onclick="setZoom(2)">🔍 2x</button>
+                    <button class="control-btn" onclick="setZoom(4)">🔍 4x</button>
+                    <button class="control-btn" onclick="togglePause()">⏸️ Pause</button>
+                    <button class="control-btn" onclick="resetView()">🔄 Reset</button>
+                    <span style="flex:1; text-align:right; color:#ffaa00;" id="live-measurement">Measuring...</span>
+                </div>
+            </div>
+
+            <!-- Dead Time Analysis -->
+            <div class="analysis-card">
+                <div class="dead-time-display">
+                    <div class="dead-time-value" id="deadTimeValue">2.0 μs</div>
+                    <div class="dead-time-label">Current Dead Time</div>
+                    <div class="cycle-count" id="cycleCount">320 CPU cycles @ 160MHz</div>
+                </div>
+
+                <div class="waveform-stats">
+                    <div class="stat-item">
+                        <div class="stat-name">Switching Frequency</div>
+                        <div class="stat-number">10,000<span class="stat-unit">Hz</span></div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-name">Dead Time %</div>
+                        <div class="stat-number">2.0<span class="stat-unit">%</span></div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-name">Rise/Fall Time</div>
+                        <div class="stat-number">~25<span class="stat-unit">ns</span></div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-name">Shoot-through Risk</div>
+                        <div class="stat-number" style="color:#00ff88">0%</div>
+                    </div>
+                </div>
+
+                <!-- Effect on Output -->
+                <div class="effect-grid">
+                    <div class="effect-card">
+                        <div class="effect-title">With Dead Time (2μs)</div>
+                        <canvas id="effectWithDT" width="200" height="80"></canvas>
+                        <div style="font-size:0.7em; color:#00ff88; margin-top:5px;">✓ Safe switching</div>
+                    </div>
+                    <div class="effect-card">
+                        <div class="effect-title">Without Dead Time</div>
+                        <canvas id="effectWithoutDT" width="200" height="80"></canvas>
+                        <div style="font-size:0.7em; color:#ff4444; margin-top:5px;">⚠️ Shoot-through!</div>
+                    </div>
+                </div>
+
+                <!-- Critical Parameters -->
+                <div class="info-box">
+                    <div class="info-title">🔧 Critical Timing Parameters</div>
+                    <ul class="info-list">
+                        <li><span style="color:#00ff88">turn_on_delay:</span> MOSFET turn-on delay (~25ns)</li>
+                        <li><span style="color:#ffaa00">turn_off_delay:</span> MOSFET turn-off delay (~35ns)</li>
+                        <li><span style="color:#00d4ff">rise_time:</span> Voltage rise time (~20ns)</li>
+                        <li><span style="color:#ff4488">fall_time:</span> Voltage fall time (~18ns)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detailed Waveform Analysis -->
+        <div class="code-panel">
+            <div class="code-title">
+                <span>📊 Detailed Dead Time Waveform Analysis</span>
+                <span style="font-size:0.8em; color:#ffaa00;">S1H (PA0) & S1L (PA1) - Complementary Pair</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
+                <div>
+                    <canvas id="detailedWaveform" width="600" height="200"></canvas>
+                    <div style="display: flex; justify-content: space-between; margin-top:5px; font-size:0.7em;">
+                        <span>S1H OFF</span>
+                        <span style="color:#ffaa00;">DEAD TIME (2μs)</span>
+                        <span>S1L ON</span>
+                    </div>
+                </div>
+                <div>
+                    <div style="background:#0f1117; padding:15px; border-radius:8px;">
+                        <h4 style="color:#00d4ff; margin-bottom:10px;">⚠️ Shoot-through Condition</h4>
+                        <p style="font-size:0.9em; color:#666888;">Without dead time, both switches conduct simultaneously for ~60ns during transition, creating a direct short circuit across the DC bus.</p>
+                        <div style="margin-top:10px; padding:8px; background:#ff444422; border-radius:4px; color:#ff8888;">
+                            Peak current: >1000A • Destruction in microseconds
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STM32 Code Highlight -->
+        <div class="code-panel">
+            <div class="code-title">
+                <span>📝 STM32 Implementation (from your code)</span>
+                <span style="font-size:0.8em; color:#00ff88;">TIM6 ISR @ 10kHz</span>
+            </div>
+            <div class="code-block">
+                <span class="code-comment">/* Dead time using cycle counter - safe inside ISR */</span><br>
+                <span class="code-keyword">static void</span> <span class="code-function">dead_time_wait</span>(void)<br>
+                {<br>
+                <span class="highlight-line">  uint32_t start = <span class="code-function">DWT->CYCCNT</span>;</span><br>
+                <span class="highlight-line">  <span class="code-keyword">while</span> ((<span class="code-function">DWT->CYCCNT</span> - start) &lt; <span class="code-number">320UL</span>);</span><br>
+                }<br><br>
+                
+                <span class="code-comment">/* In TIM6 ISR - switching sequence */</span><br>
+                <span class="code-keyword">void</span> <span class="code-function">HAL_TIM_PeriodElapsedCallback</span>(TIM_HandleTypeDef *htim)<br>
+                {<br>
+                <span class="code-comment">  /* Step 1: ALL switches OFF */</span><br>
+                  <span class="code-function">allOff</span>();<br>
+                  <span class="highlight-line">  <span class="code-function">dead_time_wait</span>();  <span class="code-comment">// 2μs dead time</span></span><br><br>
+                  
+                <span class="code-comment">  /* Step 2: Turn ON new switches */</span><br>
+                  <span class="code-keyword">if</span> (sineVal > 510) {<br>
+                  <span class="code-comment">    // Turn ON positive side switches</span><br>
+                  }<br>
+                }
+            </div>
+        </div>
+
+        <!-- Dead Time Effects Table -->
+        <div class="code-panel">
+            <div class="code-title">
+                <span>📋 Dead Time Impact on Output Waveform</span>
+            </div>
+            <table style="width:100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid #2a2d3e;">
+                        <th style="padding:10px; text-align:left;">Parameter</th>
+                        <th style="padding:10px; text-align:left;">With Dead Time (2μs)</th>
+                        <th style="padding:10px; text-align:left;">Without Dead Time</th>
+                        <th style="padding:10px; text-align:left;">Impact</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr style="border-bottom: 1px solid #2a2d3e;">
+                        <td style="padding:10px;">Shoot-through Current</td>
+                        <td style="padding:10px; color:#00ff88;">None</td>
+                        <td style="padding:10px; color:#ff4444;">>1000A peak</td>
+                        <td style="padding:10px;">Device destruction</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #2a2d3e;">
+                        <td style="padding:10px;">Output Voltage Distortion</td>
+                        <td style="padding:10px; color:#ffaa00;">0.5% THD increase</td>
+                        <td style="padding:10px; color:#ff4444;">Device failed</td>
+                        <td style="padding:10px;">Waveform quality</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #2a2d3e;">
+                        <td style="padding:10px;">Switching Losses</td>
+                        <td style="padding:10px;">+2.5W (acceptable)</td>
+                        <td style="padding:10px; color:#ff4444;">Infinite (failed)</td>
+                        <td style="padding:10px;">Thermal management</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:10px;">Minimum Pulse Width</td>
+                        <td style="padding:10px;">2μs (limited by dead time)</td>
+                        <td style="padding:10px;">0ns (dangerous)</td>
+                        <td style="padding:10px;">Modulation range</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Technical Notes -->
+        <div class="info-box" style="margin-top:20px;">
+            <div class="info-title">⚡ Critical Dead Time Insights for Your STM32 Code</div>
+            <div style="display: grid; grid-template-columns: repeat(3,1fr); gap:20px;">
+                <div>
+                    <h4 style="color:#00d4ff;">allOff() Timing</h4>
+                    <p style="font-size:0.9em;">Using BSRR reset register ensures simultaneous turn-off of all switches in 2 CPU cycles (~12.5ns).</p>
+                </div>
+                <div>
+                    <h4 style="color:#00d4ff;">DWT Cycle Counter</h4>
+                    <p style="font-size:0.9em;">320 cycles @160MHz = exactly 2μs. No blocking HAL_Delay in ISR!</p>
+                </div>
+                <div>
+                    <h4 style="color:#00d4ff;">Zero Crossing</h4>
+                    <p style="font-size:0.9em;">490-510 band ensures clean transitions. All switches OFF during zero crossing.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Visualization parameters
+        let zoom = 1;
+        let paused = false;
+        let time = 0;
+        const deadTimeNs = 2000; // 2μs in ns
+
+        // Get canvas contexts
+        const scopeCanvas = document.getElementById('scopeCanvas');
+        const detailedCanvas = document.getElementById('detailedWaveform');
+        const effectWithDT = document.getElementById('effectWithDT');
+        const effectWithoutDT = document.getElementById('effectWithoutDT');
+
+        // Draw oscilloscope view
+        function drawScope() {
+            const ctx = scopeCanvas.getContext('2d');
+            const w = scopeCanvas.width;
+            const h = scopeCanvas.height;
+            
+            ctx.clearRect(0, 0, w, h);
+
+            // Draw grid (20ns divisions)
+            ctx.strokeStyle = '#1e2135';
+            ctx.lineWidth = 0.5;
+            const timeDiv = 50 / zoom; // ns per division
+            
+            for(let x = 0; x <= w; x += w/10) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+            
+            for(let y = 0; y <= h; y += h/4) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            // Draw S1H (top switch) - Red
+            ctx.strokeStyle = '#ff4444';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            const centerX = w * 0.3; // Transition point
+            const deadZoneWidth = (deadTimeNs / (500/zoom)) * w / 10;
+            
+            // S1H turning OFF
+            ctx.moveTo(0, h*0.2);
+            ctx.lineTo(centerX - deadZoneWidth/2, h*0.2);
+            ctx.lineTo(centerX - deadZoneWidth/2, h*0.8);
+            ctx.lineTo(centerX + deadZoneWidth/2, h*0.8);
+            ctx.stroke();
+
+            // S1L (bottom switch) - Blue
+            ctx.strokeStyle = '#4444ff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, h*0.8);
+            ctx.lineTo(centerX + deadZoneWidth/2, h*0.8);
+            ctx.lineTo(centerX + deadZoneWidth/2, h*0.2);
+            ctx.lineTo(w, h*0.2);
+            ctx.stroke();
+
+            // Highlight dead zone
+            ctx.fillStyle = '#ffaa0022';
+            ctx.fillRect(centerX - deadZoneWidth/2, 0, deadZoneWidth, h);
+
+            // Draw timing markers
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(centerX - deadZoneWidth/2, 0);
+            ctx.lineTo(centerX - deadZoneWidth/2, h);
+            ctx.moveTo(centerX + deadZoneWidth/2, 0);
+            ctx.lineTo(centerX + deadZoneWidth/2, h);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Labels
+            ctx.font = 'bold 12px monospace';
+            ctx.fillStyle = '#ff4444';
+            ctx.fillText('S1H (PA0)', 10, 30);
+            ctx.fillStyle = '#4444ff';
+            ctx.fillText('S1L (PA1)', 10, h-20);
+            ctx.fillStyle = '#ffaa00';
+            ctx.fillText('2μs Dead Time', centerX - 40, 50);
+        }
+
+        // Draw detailed waveform
+        function drawDetailed() {
+            const ctx = detailedCanvas.getContext('2d');
+            const w = detailedCanvas.width;
+            const h = detailedCanvas.height;
+            
+            ctx.clearRect(0, 0, w, h);
+
+            // Draw voltage waveform
+            ctx.strokeStyle = '#00ff88';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            // Simulate voltage waveform with dead time effect
+            for(let x = 0; x < w; x++) {
+                const t = (x / w) * 10; // 10μs window
+                let voltage = 0;
+                
+                if(t < 2) voltage = 310;
+                else if(t < 2.5) voltage = 310 * (1 - (t-2)/0.5);
+                else if(t < 4) voltage = 0;
+                else if(t < 4.5) voltage = -310 * ((t-4)/0.5);
+                else voltage = -310;
+                
+                const y = h/2 - (voltage / 620) * h * 0.8;
+                if(x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Show dead time periods
+            ctx.fillStyle = '#ffaa0022';
+            ctx.fillRect(w*0.2, 0, w*0.05, h);
+            ctx.fillRect(w*0.4, 0, w*0.05, h);
+            
+            ctx.fillStyle = '#ffaa00';
+            ctx.font = '10px monospace';
+            ctx.fillText('Dead Time', w*0.2-10, 20);
+        }
+
+        // Draw effect comparisons
+        function drawEffects() {
+            // With dead time
+            const ctx1 = effectWithDT.getContext('2d');
+            ctx1.clearRect(0, 0, 200, 80);
+            ctx1.strokeStyle = '#00ff88';
+            ctx1.lineWidth = 2;
+            ctx1.beginPath();
+            ctx1.moveTo(0, 40);
+            ctx1.lineTo(80, 40);
+            ctx1.lineTo(85, 20);
+            ctx1.lineTo(120, 20);
+            ctx1.lineTo(125, 40);
+            ctx1.lineTo(200, 40);
+            ctx1.stroke();
+
+            // Without dead time
+            const ctx2 = effectWithoutDT.getContext('2d');
+            ctx2.clearRect(0, 0, 200, 80);
+            ctx2.strokeStyle = '#ff4444';
+            ctx2.lineWidth = 2;
+            ctx2.beginPath();
+            ctx2.moveTo(0, 40);
+            ctx2.lineTo(80, 40);
+            ctx2.lineTo(85, 60); // Shoot-through!
+            ctx2.lineTo(90, 20);
+            ctx2.lineTo(95, 60);
+            ctx2.lineTo(100, 20);
+            ctx2.lineTo(120, 20);
+            ctx2.lineTo(125, 40);
+            ctx2.lineTo(200, 40);
+            ctx2.stroke();
+        }
+
+        // Update measurements
+        function updateMeasurements() {
+            document.getElementById('live-measurement').innerHTML = 
+                `Rise time: 22ns | Fall time: 18ns | Dead time: 2.0μs`;
+        }
+
+        // Animation loop
+        function animate() {
+            if(!paused) {
+                time = (time + 1) % 100;
+                drawScope();
+                drawDetailed();
+                drawEffects();
+                updateMeasurements();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        // Controls
+        function setZoom(level) {
+            zoom = level;
+            document.querySelectorAll('.control-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('timebase-display').innerHTML = 
+                `Timebase: ${500/level}ns/div`;
+            drawScope();
+        }
+
+        function togglePause() {
+            paused = !paused;
+            event.target.innerHTML = paused ? '▶️ Resume' : '⏸️ Pause';
+        }
+
+        function resetView() {
+            zoom = 1;
+            paused = false;
+            document.querySelectorAll('.control-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector('[onclick="setZoom(1)"]').classList.add('active');
+            document.getElementById('timebase-display').innerHTML = 'Timebase: 500ns/div';
+            drawScope();
+        }
+
+        // Initialize
+        drawScope();
+        drawDetailed();
+        drawEffects();
+        animate();
+
+        // Add window resize handler
+        window.addEventListener('resize', () => {
+            drawScope();
+            drawDetailed();
+            drawEffects();
+        });
+    </script>
+</body>
+</html>

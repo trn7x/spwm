@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPWM Visualizer Suite - Cascaded H-Bridge Inverter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0f1117;
+            font-family: 'Courier New', monospace;
+            color: #c8cde4;
+            line-height: 1.6;
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header Section */
+        .header {
+            background: linear-gradient(145deg, #1a1d2e 0%, #0f1117 100%);
+            border: 1px solid #2a2d3e;
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, #00d4ff22 0%, transparent 70%);
+            animation: rotate 20s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .header h1 {
+            color: #00d4ff;
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px #00d4ff;
+            letter-spacing: 2px;
+        }
+
+        .header p {
+            color: #666888;
+            font-size: 1.2em;
+            max-width: 800px;
+            margin: 20px auto;
+        }
+
+        .header-badges {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 25px;
+        }
+
+        .badge {
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 0.9em;
+            font-weight: bold;
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+        }
+
+        .badge.blue { border-color: #00d4ff; color: #00d4ff; }
+        .badge.green { border-color: #00ff88; color: #00ff88; }
+        .badge.orange { border-color: #ff6b35; color: #ff6b35; }
+        .badge.pink { border-color: #ff4488; color: #ff4488; }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            transition: transform 0.3s, border-color 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            border-color: #00d4ff;
+        }
+
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #00d4ff;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666888;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Category Sections */
+        .category {
+            margin-bottom: 50px;
+        }
+
+        .category-title {
+            font-size: 1.8em;
+            color: #ffffff;
+            margin-bottom: 25px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #2a2d3e;
+            position: relative;
+        }
+
+        .category-title::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            width: 100px;
+            height: 2px;
+            background: linear-gradient(90deg, #00d4ff, transparent);
+        }
+
+        /* Card Grid */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+        }
+
+        /* Visual Cards */
+        .visual-card {
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            display: block;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .visual-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            border-color: #00d4ff;
+            box-shadow: 0 20px 40px #00d4ff22;
+        }
+
+        .card-preview {
+            height: 200px;
+            background: #0f1117;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Preview Canvas Animations */
+        .preview-canvas {
+            width: 100%;
+            height: 100%;
+            background: #0f1117;
+        }
+
+        .card-content {
+            padding: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .card-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+
+        .card-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            background: #2a2d3e;
+            color: #c8cde4;
+        }
+
+        .card-description {
+            color: #8888aa;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+
+        .card-features {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .feature-tag {
+            padding: 4px 10px;
+            background: #0f1117;
+            border: 1px solid #2a2d3e;
+            border-radius: 20px;
+            font-size: 0.8em;
+            color: #666888;
+        }
+
+        .feature-tag.highlight {
+            border-color: #00ff88;
+            color: #00ff88;
+        }
+
+        /* Live Preview Animation */
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        .live-indicator {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #00ff88;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 10px #00ff88;
+        }
+
+        /* Feature Comparison Section */
+        .comparison-table {
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 16px;
+            padding: 25px;
+            margin-top: 30px;
+        }
+
+        .comparison-table h3 {
+            color: #00d4ff;
+            margin-bottom: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 12px;
+            background: #0f1117;
+            color: #c8cde4;
+            font-weight: bold;
+            border-bottom: 2px solid #2a2d3e;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #2a2d3e;
+            color: #8888aa;
+        }
+
+        td:first-child {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+
+        /* Quick Navigation */
+        .quick-nav {
+            position: sticky;
+            top: 20px;
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 50px;
+            padding: 10px 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+
+        .nav-link {
+            color: #666888;
+            text-decoration: none;
+            font-size: 0.95em;
+            padding: 5px 15px;
+            border-radius: 30px;
+            transition: all 0.3s;
+        }
+
+        .nav-link:hover {
+            color: #00d4ff;
+            background: #00d4ff22;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 60px;
+            padding: 30px;
+            background: #1a1d2e;
+            border: 1px solid #2a2d3e;
+            border-radius: 16px;
+            text-align: center;
+        }
+
+        .tech-stack {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .tech-item {
+            padding: 8px 20px;
+            background: #0f1117;
+            border-radius: 30px;
+            color: #666888;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header Section -->
+        <div class="header">
+            <div class="header-content">
+                <h1>⚡ SPWM VISUALIZER SUITE</h1>
+                <p>Cascaded H-Bridge Inverter • 5-Level Modulation • Real-time Analysis</p>
+                <div class="header-badges">
+                    <span class="badge blue">50Hz Output</span>
+                    <span class="badge green">10-20kHz Carrier</span>
+                    <span class="badge orange">5-Level</span>
+                    <span class="badge pink">8 GPIO Pins</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Navigation -->
+        <div class="quick-nav">
+            <a href="#basics" class="nav-link">🎯 Basics</a>
+            <a href="#frequency" class="nav-link">📊 Frequency Comparison</a>
+            <a href="#pins" class="nav-link">🔌 Pin Analysis</a>
+            <a href="#signals" class="nav-link">📈 Signal View</a>
+            <a href="#advanced" class="nav-link">⚙️ Advanced</a>
+        </div>
+
+        <!-- Stats Overview -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value">5</div>
+                <div class="stat-label">Voltage Levels</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">8</div>
+                <div class="stat-label">PWM Pins</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">10-20k</div>
+                <div class="stat-label">Carrier Hz</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">50</div>
+                <div class="stat-label">Output Hz</div>
+            </div>
+        </div>
+
+        <!-- Section 1: Basic SPWM -->
+        <section id="basics" class="category">
+            <h2 class="category-title">🎯 Basic SPWM Visualization</h2>
+            <div class="card-grid">
+                <!-- Main Visualizer -->
+                <a href="spwm-main.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-main" class="preview-canvas"></canvas>
+                        <div class="live-indicator"></div>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Main SPWM Visualizer</span>
+                            <span class="card-badge">Interactive</span>
+                        </div>
+                        <p class="card-description">Complete SPWM visualization with sine/triangle comparison, raw output, and filtered results. Real-time animation with 5-level output.</p>
+                        <div class="card-features">
+                            <span class="feature-tag highlight">Sine vs Triangle</span>
+                            <span class="feature-tag highlight">5-Level Output</span>
+                            <span class="feature-tag">LC Filter</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- Basic SPWM -->
+                <a href="spwm-basic.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-basic" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Basic SPWM</span>
+                            <span class="card-badge">Fundamentals</span>
+                        </div>
+                        <p class="card-description">Core SPWM generation showing modulation principle and basic waveform synthesis.</p>
+                        <div class="card-features">
+                            <span class="feature-tag">Modulation</span>
+                            <span class="feature-tag">Carrier</span>
+                            <span class="feature-tag">Reference</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- Section 2: Frequency Comparison -->
+        <section id="frequency" class="category">
+            <h2 class="category-title">📊 Frequency Analysis</h2>
+            <div class="card-grid">
+                <!-- 10kHz vs 20kHz -->
+                <a href="spwm-frequency.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-freq" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">10kHz vs 20kHz Comparison</span>
+                            <span class="card-badge">Side-by-Side</span>
+                        </div>
+                        <p class="card-description">Compare carrier frequency effects on waveform quality, switching losses, and filter requirements.</p>
+                        <div class="card-features">
+                            <span class="feature-tag highlight">10kHz Carrier</span>
+                            <span class="feature-tag highlight">20kHz Carrier</span>
+                            <span class="feature-tag">THD Analysis</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- Carrier Impact -->
+                <a href="spwm-carrier.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-carrier" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Carrier Frequency Impact</span>
+                            <span class="card-badge">Parameter Sweep</span>
+                        </div>
+                        <p class="card-description">Visualize how changing carrier frequency affects output quality and switching patterns.</p>
+                        <div class="card-features">
+                            <span class="feature-tag">5kHz-50kHz</span>
+                            <span class="feature-tag">Ripple Analysis</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- Section 3: Pin Output Analysis -->
+        <section id="pins" class="category">
+            <h2 class="category-title">🔌 GPIO Pin Analysis</h2>
+            <div class="card-grid">
+                <!-- 8-Pin Analysis -->
+                <a href="spwm-pins.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-pins" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Complete 8-Pin Analysis</span>
+                            <span class="card-badge">All GPIOs</span>
+                        </div>
+                        <p class="card-description">Real-time display of all 8 PWM pins with dead time visualization and complementary pairs.</p>
+                        <div class="card-features">
+                            <span class="feature-tag highlight">Dead Time</span>
+                            <span class="feature-tag highlight">Complementary Pairs</span>
+                            <span class="feature-tag">Shoot-through Protection</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- Pin Configuration -->
+                <a href="spwm-pin-config.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-pinconfig" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Pin Configuration Guide</span>
+                            <span class="card-badge">Hardware</span>
+                        </div>
+                        <p class="card-description">Detailed pin mapping, microcontroller connections, and switching states for each output level.</p>
+                        <div class="card-features">
+                            <span class="feature-tag">STM32 Mapping</span>
+                            <span class="feature-tag">Arduino Pinout</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- Section 4: Signal Analysis -->
+        <section id="signals" class="category">
+            <h2 class="category-title">📈 Signal Analysis</h2>
+            <div class="card-grid">
+                <!-- Signal View -->
+                <a href="spwm-signal.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-signal" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">SPWM Signal Analysis</span>
+                            <span class="card-badge">Waveforms</span>
+                        </div>
+                        <p class="card-description">From raw GPIO to filtered output - complete signal chain visualization with measurements.</p>
+                        <div class="card-features">
+                            <span class="feature-tag highlight">GPIO Level</span>
+                            <span class="feature-tag highlight">H-Bridge Output</span>
+                            <span class="feature-tag">Filtered Sine</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- Combined View -->
+                <a href="spwm-combined.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-combined" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Combined Signal View</span>
+                            <span class="card-badge">Overlay</span>
+                        </div>
+                        <p class="card-description">All signals overlaid for comparison, showing phase relationships and timing.</p>
+                        <div class="card-features">
+                            <span class="feature-tag">Phase Alignment</span>
+                            <span class="feature-tag">Harmonic Analysis</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- Section 5: Advanced Features -->
+        <section id="advanced" class="category">
+            <h2 class="category-title">⚙️ Advanced Analysis</h2>
+            <div class="card-grid">
+                <!-- Dead Time Analysis -->
+                <a href="spwm-deadtime.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-deadtime" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Dead Time Analysis</span>
+                            <span class="card-badge">Critical</span>
+                        </div>
+                        <p class="card-description">Detailed visualization of dead time insertion and its effect on output waveform.</p>
+                        <div class="card-features">
+                            <span class="feature-tag highlight">2μs Dead Time</span>
+                            <span class="feature-tag">Shoot-through Prevention</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- Thermal Analysis -->
+                <a href="spwm-thermal.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-thermal" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Thermal & Loss Analysis</span>
+                            <span class="card-badge">Performance</span>
+                        </div>
+                        <p class="card-description">Switching losses, thermal distribution, and efficiency calculations.</p>
+                        <div class="card-features">
+                            <span class="feature-tag">Switching Losses</span>
+                            <span class="feature-tag">Conduction Loss</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- Harmonic Analysis -->
+                <a href="spwm-harmonics.html" class="visual-card">
+                    <div class="card-preview">
+                        <canvas id="preview-harmonics" class="preview-canvas"></canvas>
+                    </div>
+                    <div class="card-content">
+                        <div class="card-header">
+                            <span class="card-title">Harmonic Analysis</span>
+                            <span class="card-badge">FFT</span>
+                        </div>
+                        <p class="card-description">Frequency spectrum analysis showing harmonic distribution and THD calculation.</p>
+                        <div class="card-features">
+                            <span class="feature-tag">FFT Plot</span>
+                            <span class="feature-tag">THD: 2.3%</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- Feature Comparison Table -->
+        <div class="comparison-table">
+            <h3>📋 SPWM Configuration Comparison</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Parameter</th>
+                        <th>10 kHz Carrier</th>
+                        <th>20 kHz Carrier</th>
+                        <th>Impact</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Switching Losses</td>
+                        <td>Low (base)</td>
+                        <td>2x higher</td>
+                        <td>Thermal management</td>
+                    </tr>
+                    <tr>
+                        <td>Output THD</td>
+                        <td>~3.5%</td>
+                        <td>~2.1%</td>
+                        <td>Better quality at 20kHz</td>
+                    </tr>
+                    <tr>
+                        <td>Filter Size</td>
+                        <td>Larger (1mH/10μF)</td>
+                        <td>Smaller (0.5mH/4.7μF)</td>
+                        <td>Cost/size reduction</td>
+                    </tr>
+                    <tr>
+                        <td>Audio Noise</td>
+                        <td>Audible (10kHz)</td>
+                        <td>Ultrasonic</td>
+                        <td>Silent operation at 20kHz</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <h3 style="color: #00d4ff; margin-bottom: 20px;">🚀 SPWM Visualizer Suite</h3>
+            <p style="color: #666888; margin-bottom: 25px;">Complete toolset for Cascaded H-Bridge SPWM analysis and visualization</p>
+            
+            <div class="tech-stack">
+                <span class="tech-item">React 18</span>
+                <span class="tech-item">HTML5 Canvas</span>
+                <span class="tech-item">JavaScript ES6</span>
+                <span class="tech-item">Real-time Animation</span>
+            </div>
+            
+            <p style="color: #444466; margin-top: 25px; font-size: 0.9em;">
+                Click any card to open the interactive visualization • All simulations run in real-time
+            </p>
+        </div>
+    </div>
+
+    <!-- Preview Animations -->
+    <script>
+        // Simple preview animations for cards
+        const canvases = {
+            'preview-main': (ctx, w, h) => {
+                ctx.clearRect(0, 0, w, h);
+                ctx.strokeStyle = '#00d4ff';
+                ctx.lineWidth = 2;
+                // Draw sine wave
+                ctx.beginPath();
+                for(let i = 0; i < w; i+=2) {
+                    const x = i;
+                    const y = h/2 + Math.sin(i * 0.05) * 30;
+                    if(i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                
+                ctx.strokeStyle = '#ff6b35';
+                ctx.beginPath();
+                for(let i = 0; i < w; i+=2) {
+                    const x = i;
+                    const y = h/2 + Math.sin(i * 0.5) * 20;
+                    if(i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            },
+            'preview-freq': (ctx, w, h) => {
+                ctx.clearRect(0, 0, w, h);
+                ctx.strokeStyle = '#00ff88';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for(let i = 0; i < w; i+=2) {
+                    const x = i;
+                    const y = h/2 + Math.sin(i * 0.1) * 30 + Math.sin(i * 0.5) * 5;
+                    if(i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            },
+            'preview-pins': (ctx, w, h) => {
+                ctx.clearRect(0, 0, w, h);
+                for(let j = 0; j < 4; j++) {
+                    ctx.strokeStyle = ['#ff4444', '#ffaa00', '#44ff44', '#4488ff'][j];
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    for(let i = 0; i < w; i+=3) {
+                        const x = i;
+                        const y = (j * h/4) + h/8 + (Math.sin(i * 0.1 + j) > 0 ? 15 : -15);
+                        if(i === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+            },
+            'preview-signal': (ctx, w, h) => {
+                ctx.clearRect(0, 0, w, h);
+                ctx.strokeStyle = '#ff4488';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                for(let i = 0; i < w; i+=2) {
+                    const x = i;
+                    const y = h/2 + Math.sin(i * 0.05) * 40;
+                    if(i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        };
+
+        // Initialize previews
+        Object.entries(canvases).forEach(([id, draw]) => {
+            const canvas = document.getElementById(id);
+            if(canvas) {
+                canvas.width = 350;
+                canvas.height = 200;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#0f1117';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                draw(ctx, canvas.width, canvas.height);
+            }
+        });
+
+        // Animate previews
+        let phase = 0;
+        function animatePreviews() {
+            phase += 0.1;
+            Object.entries(canvases).forEach(([id, draw]) => {
+                const canvas = document.getElementById(id);
+                if(canvas) {
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#0f1117';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    draw(ctx, canvas.width, canvas.height);
+                }
+            });
+            requestAnimationFrame(animatePreviews);
+        }
+        animatePreviews();
+
+        // Smooth scroll for navigation
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const target = document.querySelector(link.getAttribute('href'));
+                if(target) {
+                    target.scrollIntoView({ behavior: 'smooth' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
